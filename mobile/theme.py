@@ -13,6 +13,11 @@ TEXT = "#17283B"         # main text colour
 ERROR = "#DC2626"        # form error messages
 WHITE = "#FFFFFF"
 
+# Extra tints derived from the main palette (pressed states, captions, highlight cards)
+PRIMARY_DARK = "#1D4ED8"  # pressed filled button
+HIGHLIGHT = "#E8EFFC"     # light blue card (e.g. "Laptop: Connected")
+TEXT_MUTED = "#6B7A8D"    # captions and inactive tabs
+
 # --- Sizes (plain numbers; components will convert them with dp()/sp()) ---
 CORNER_RADIUS_DP = 12    # cards and buttons
 MARGIN_DP = 16

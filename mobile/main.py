@@ -1,33 +1,117 @@
-"""PocketCloud - app entry point.
+"""PocketCloud - app entry point and navigation.
 
 Run from the project root with:  python mobile/main.py
-Phase 3 skeleton: it only shows a placeholder screen.
-The 8 real screens are added in Phase 4.
+
+Navigation rules (Assignment 2):
+  * The app starts on Device Pairing; a successful pair opens Dashboard and
+    clears the back stack.
+  * Bottom tabs (Home, Files, Backup, Settings) start a new back stack.
+  * Detail screens are opened with push() and closed with back()
+    (AppBar arrow or the Android back key).
 """
 from kivy.app import App
 from kivy.core.window import Window
-from kivy.uix.label import Label
+from kivy.uix.boxlayout import BoxLayout
+from kivy.uix.screenmanager import NoTransition, ScreenManager
 from kivy.utils import platform
 
 import theme
+from components import BottomNav
+from screens.dashboard import DashboardScreen
+from screens.details import DetailsScreen
+from screens.files import FilesScreen
+from screens.folder_form import FolderFormScreen
+from screens.folders import FoldersScreen
+from screens.pairing import PairingScreen
+from screens.progress import ProgressScreen
+from screens.settings import SettingsScreen
 
 # On a computer, use a phone-sized window for testing. Android ignores this.
 if platform != "android":
     Window.size = (360, 640)
-
 Window.clearcolor = theme.hex_to_rgba(theme.BACKGROUND_ALT)
+
+TAB_SCREENS = {"home": "dashboard", "files": "files",
+               "backup": "backup", "settings": "settings"}
+# Which bottom tab is highlighted for each screen (None = nav bar hidden).
+TAB_FOR_SCREEN = {
+    "pairing": None, "dashboard": "home", "files": "files",
+    "details": "files", "folders": "backup", "folder_form": "backup",
+    "backup": "backup", "settings": "settings",
+}
 
 
 class PocketCloudApp(App):
     title = "PocketCloud"
 
     def build(self):
-        return Label(
-            text="PocketCloud\n(project skeleton)",
-            font_size=theme.FONT_HEADER_SP * 2,
-            halign="center",
-            color=theme.hex_to_rgba(theme.TEXT),
-        )
+        self.stack = []
+        self.selected_file = None
+        self.editing_folder = None
+
+        root = BoxLayout(orientation="vertical")
+        self.sm = ScreenManager(transition=NoTransition())
+        for screen in (
+            PairingScreen(name="pairing"),
+            DashboardScreen(name="dashboard"),
+            FilesScreen(name="files"),
+            DetailsScreen(name="details"),
+            FoldersScreen(name="folders"),
+            FolderFormScreen(name="folder_form"),
+            ProgressScreen(name="backup"),
+            SettingsScreen(name="settings"),
+        ):
+            self.sm.add_widget(screen)
+        self.bottom_nav = BottomNav(on_select=self.switch_tab)
+        root.add_widget(self.sm)
+        root.add_widget(self.bottom_nav)
+
+        self.sm.bind(current=self._on_screen_change)
+        self.sm.current = "pairing"
+        self._on_screen_change(self.sm, "pairing")
+        Window.bind(on_keyboard=self._on_keyboard)
+        return root
+
+    # ---- navigation ----
+    def _on_screen_change(self, sm, name):
+        tab = TAB_FOR_SCREEN.get(name)
+        self.bottom_nav.show(tab is not None)
+        self.bottom_nav.set_active(tab)
+
+    def switch_tab(self, tab_key):
+        self.go_tab(TAB_SCREENS[tab_key])
+
+    def go_tab(self, screen_name):
+        self.stack = []
+        self.sm.current = screen_name
+
+    def push(self, screen_name):
+        self.stack.append(self.sm.current)
+        self.sm.current = screen_name
+
+    def back(self):
+        """Go to the previous screen. Returns True if the key was handled."""
+        if self.stack:
+            self.sm.current = self.stack.pop()
+            return True
+        return False
+
+    def finish_pairing(self):
+        self.stack = []
+        self.sm.current = "dashboard"
+
+    def open_file(self, file_dict):
+        self.selected_file = file_dict
+        self.push("details")
+
+    def edit_folder(self, folder_dict):
+        self.editing_folder = folder_dict
+        self.push("folder_form")
+
+    def _on_keyboard(self, window, key, *args):
+        if key == 27:  # Esc on computer, Back key on Android
+            return self.back()
+        return False
 
 
 if __name__ == "__main__":
