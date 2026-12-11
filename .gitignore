@@ -1,0 +1,18 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Android build (Buildozer)
+.buildozer/
+bin/
+*.apk
+
+# VS Code aur Windows
+.vscode/
+Thumbs.db
+
+# Local data
+*.db
+server_storage/
