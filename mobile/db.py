@@ -335,3 +335,13 @@ class Database:
     def clear_device(self):
         with self.conn:
             self.conn.execute("DELETE FROM paired_device WHERE id = 1")
+
+    # ------------------------------------------------------------------
+    # Testing / reset helper
+    # ------------------------------------------------------------------
+    def clear_all_data(self):
+        """Delete every row in every table (used by Settings > Developer tools)."""
+        with self.conn:
+            for table in ("transfer_queue", "backup_items", "folders",
+                          "paired_device"):
+                self.conn.execute("DELETE FROM %s" % table)

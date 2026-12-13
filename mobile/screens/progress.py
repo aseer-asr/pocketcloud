@@ -1,18 +1,18 @@
-"""Screen 7: Backup (Progress | History)."""
+"""Screen 7: Backup (Progress | History) - reads the real queue (FR09)."""
 from kivy.app import App
-from kivy.clock import Clock
 from kivy.metrics import dp
 from kivy.uix.boxlayout import BoxLayout
 
-import data
 import theme
-from components import (ItemCard, PrimaryButton, ScreenBase, StatusProgress,
-                        heading, spacer)
+from components import (EmptyState, ItemCard, PrimaryButton, ScreenBase,
+                        StatusProgress, heading, show_message, spacer)
+from formatting import format_size, item_caption
 
-HISTORY_COLOURS = {
-    "Completed": theme.PRIMARY,
-    "Waiting": theme.TEXT_MUTED,
-    "Failed": theme.ERROR,
+STATUS_COLOURS = {
+    "completed": theme.PRIMARY,
+    "waiting": theme.TEXT_MUTED,
+    "uploading": theme.PRIMARY,
+    "failed": theme.ERROR,
 }
 
 
@@ -20,24 +20,6 @@ class ProgressScreen(ScreenBase):
     def __init__(self, **kwargs):
         super().__init__(title="Backup", show_back=False, **kwargs)
         self.mode = "progress"
-        self.paused = False
-        self.bars = []
-        self._timer = None
-
-    def on_enter(self, *args):
-        # Fake progress so the demo looks alive (no real transfer yet).
-        self._timer = Clock.schedule_interval(self._tick, 0.6)
-
-    def on_leave(self, *args):
-        if self._timer:
-            self._timer.cancel()
-            self._timer = None
-
-    def _tick(self, dt):
-        data.advance_progress(data.PROGRESS_ITEMS, paused=self.paused)
-        if self.mode == "progress":
-            for bar, item in zip(self.bars, data.PROGRESS_ITEMS):
-                bar.set_progress(item["percent"], item["status"])
 
     def set_mode(self, mode):
         self.mode = mode
@@ -59,30 +41,59 @@ class ProgressScreen(ScreenBase):
             self._build_history()
 
     def _build_progress(self):
+        db = App.get_running_app().db
         c = self.content
-        c.add_widget(ItemCard(
-            "Laptop connected",
-            "%d files waiting \u2022 Wi-Fi" % data.QUEUE["files"],
-            highlight=True))
-        self.bars = []
-        for item in data.PROGRESS_ITEMS:
-            bar = StatusProgress(item["name"], item["percent"], item["status"])
-            self.bars.append(bar)
-            c.add_widget(bar)
-        c.add_widget(spacer(4))
-        self.pause_button = PrimaryButton(
-            "Resume backup" if self.paused else "Pause backup",
-            variant="outlined", on_tap=self.toggle_pause)
-        c.add_widget(self.pause_button)
+        summary = db.queue_summary()
+        if summary["files"]:
+            text = "%d files \u2022 %s pending" % (
+                summary["files"], format_size(summary["pending_bytes"]))
+        else:
+            text = "Nothing is waiting"
+        c.add_widget(ItemCard("Backup queue", text, highlight=True))
 
-    def toggle_pause(self):
-        self.paused = not self.paused
-        self.pause_button.label.text = (
-            "RESUME BACKUP" if self.paused else "PAUSE BACKUP")
+        unfinished = [r for r in db.list_items() if r["status"] != "completed"]
+        if not unfinished:
+            c.add_widget(EmptyState("All caught up",
+                                    "Every recorded file is backed up."))
+        for r in unfinished:
+            if r["status"] == "uploading":
+                c.add_widget(StatusProgress(r["file_name"], 0, "Uploading"))
+            else:
+                c.add_widget(ItemCard(
+                    r["file_name"],
+                    "%s \u2022 %s" % (format_size(r["size_bytes"]),
+                                      r["status"].capitalize()),
+                    right_text=r["status"].capitalize(), right_width=84,
+                    right_color=STATUS_COLOURS[r["status"]]))
+
+        c.add_widget(spacer(4))
+        failed = db.retry_list()
+        if failed:
+            c.add_widget(PrimaryButton(
+                "Retry failed (%d)" % len(failed), on_tap=self.retry_all))
+        c.add_widget(PrimaryButton(
+            "Back up now", variant="outlined",
+            on_tap=lambda: show_message(
+                "Not available yet",
+                "Sending files to the laptop needs the laptop server, built "
+                "in Assignment 4. Your files stay safely in the queue.")))
+
+    def retry_all(self):
+        db = App.get_running_app().db
+        for row in db.retry_list():
+            db.retry_transfer(row["id"])
+        self.refresh()
 
     def _build_history(self):
-        for entry in data.HISTORY:
+        db = App.get_running_app().db
+        items = db.list_items()
+        if not items:
+            self.content.add_widget(EmptyState(
+                "No history yet", "Backups will be listed here."))
+        for r in items:
             self.content.add_widget(ItemCard(
-                entry["name"], entry["detail"],
-                right_text=entry["status"], right_width=84,
-                right_color=HISTORY_COLOURS[entry["status"]]))
+                r["file_name"],
+                item_caption(r["size_bytes"], r["file_type"], r["status"],
+                             r["backed_up_at"]),
+                right_text=r["status"].capitalize(), right_width=84,
+                right_color=STATUS_COLOURS[r["status"]]))

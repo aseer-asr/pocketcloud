@@ -9,6 +9,8 @@ Navigation rules (Assignment 2):
   * Detail screens are opened with push() and closed with back()
     (AppBar arrow or the Android back key).
 """
+import os
+
 from kivy.app import App
 from kivy.core.window import Window
 from kivy.uix.boxlayout import BoxLayout
@@ -17,6 +19,7 @@ from kivy.utils import platform
 
 import theme
 from components import BottomNav
+from db import Database
 from screens.dashboard import DashboardScreen
 from screens.details import DetailsScreen
 from screens.files import FilesScreen
@@ -46,8 +49,12 @@ class PocketCloudApp(App):
 
     def build(self):
         self.stack = []
-        self.selected_file = None
-        self.editing_folder = None
+        self.selected_item_id = None
+        self.editing_folder_id = None
+
+        # The database file lives in the app's private data folder.
+        self.db = Database(os.path.join(self.user_data_dir, "pocketcloud.db"))
+        self.db.recover_interrupted()  # NFR04: half-done uploads become failed
 
         root = BoxLayout(orientation="vertical")
         self.sm = ScreenManager(transition=NoTransition())
@@ -100,13 +107,17 @@ class PocketCloudApp(App):
         self.stack = []
         self.sm.current = "dashboard"
 
-    def open_file(self, file_dict):
-        self.selected_file = file_dict
+    def open_item(self, item_id):
+        self.selected_item_id = item_id
         self.push("details")
 
-    def edit_folder(self, folder_dict):
-        self.editing_folder = folder_dict
+    def edit_folder(self, folder_id):
+        """folder_id=None means 'add a new folder'."""
+        self.editing_folder_id = folder_id
         self.push("folder_form")
+
+    def on_stop(self):
+        self.db.close()
 
     def _on_keyboard(self, window, key, *args):
         if key == 27:  # Esc on computer, Back key on Android
