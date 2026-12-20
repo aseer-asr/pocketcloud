@@ -15,7 +15,14 @@ class SettingsScreen(ScreenBase):
         app = App.get_running_app()
         c = self.content
         c.add_widget(heading("Settings"))
+        device = app.db.get_device()
         for item in data.SETTINGS:
+            if item["title"] == "Storage device":
+                text = ("%s \u2022 %s:%d" % (device["name"], device["host"],
+                                             device["port"])
+                        if device else "Not paired")
+                c.add_widget(ItemCard(item["title"], text))
+                continue
             c.add_widget(ItemCard(
                 item["title"], item["caption"],
                 on_tap=lambda: show_message(

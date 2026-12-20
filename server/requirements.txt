@@ -1,0 +1,3 @@
+# Packages for the laptop side (pairing QR generator; FastAPI is added later).
+# Install with:  pip install -r server/requirements.txt
+qrcode[pil]

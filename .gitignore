@@ -9,10 +9,11 @@ venv/
 bin/
 *.apk
 
-# VS Code aur Windows
+# VS Code and Windows
 .vscode/
 Thumbs.db
 
 # Local data
 *.db
 server_storage/
+server_data/

@@ -74,8 +74,10 @@ class PocketCloudApp(App):
         root.add_widget(self.bottom_nav)
 
         self.sm.bind(current=self._on_screen_change)
-        self.sm.current = "pairing"
-        self._on_screen_change(self.sm, "pairing")
+        # First run: pairing. Later runs: straight to the Dashboard.
+        start = "dashboard" if self.db.get_device() else "pairing"
+        self.sm.current = start
+        self._on_screen_change(self.sm, start)
         Window.bind(on_keyboard=self._on_keyboard)
         return root
 
@@ -117,6 +119,7 @@ class PocketCloudApp(App):
         self.push("folder_form")
 
     def on_stop(self):
+        self.sm.get_screen("pairing").stop_scan()  # release the camera
         self.db.close()
 
     def _on_keyboard(self, window, key, *args):

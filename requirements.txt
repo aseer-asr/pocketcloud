@@ -1,3 +1,7 @@
 # Python packages for the PocketCloud mobile app (desktop testing).
 # Install with:  pip install -r requirements.txt
 kivy[base]==2.3.2
+pillow
+pyzbar
+camera4kivy
+opencv-python   # webcam provider for Windows/Linux (Android uses CameraX instead)
