@@ -104,6 +104,29 @@ class TestSaveToDatabase(unittest.TestCase):
         self.assertEqual(self.db.get_device()["name"], "Aseer-Laptop")
 
 
+class TestHandleScannedText(unittest.TestCase):
+    def setUp(self):
+        self.db = db.Database(":memory:")
+
+    def tearDown(self):
+        self.db.close()
+
+    def test_good_scan(self):
+        ok, message = pd.handle_scanned_text(self.db, good())
+        self.assertTrue(ok)
+        self.assertIn("Aseer-Laptop", message)
+        self.assertNotIn(TOKEN, message)
+        self.assertEqual(self.db.get_device()["host"], "192.168.1.5")
+
+    def test_bad_scans_do_not_raise_or_save(self):
+        for bad in ("hello", "", good(host="8.8.8.8"), good(v=9), None):
+            ok, message = pd.handle_scanned_text(self.db, bad)
+            self.assertFalse(ok)
+            self.assertTrue(message.startswith("Not accepted"))
+            self.assertNotIn(TOKEN, message)
+        self.assertIsNone(self.db.get_device())
+
+
 class TestLaptopScript(unittest.TestCase):
     def test_detect_ip_is_valid_ipv4(self):
         ipaddress.IPv4Address(pairing_qr.detect_lan_ip())

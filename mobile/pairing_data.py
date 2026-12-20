@@ -87,3 +87,16 @@ def pair_from_qr_text(database, text):
     database.save_device(info["name"], info["host"], info["port"],
                          info["token"])
     return info
+
+
+def handle_scanned_text(database, text):
+    """Used by the scan screen. Returns (ok, message) - never raises.
+    The message is safe to show: it never contains the secret token."""
+    try:
+        info = pair_from_qr_text(database, text)
+    except PairingError as error:
+        return False, "Not accepted: %s" % error
+    except ValueError as error:
+        return False, "Could not save the pairing: %s" % error
+    return True, "Paired with %s (%s:%d)" % (
+        info["name"], info["host"], info["port"])

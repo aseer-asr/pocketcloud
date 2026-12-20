@@ -26,7 +26,7 @@ class DashboardScreen(ScreenBase):
         else:
             c.add_widget(ItemCard(
                 "Laptop: Not paired",
-                "Real QR pairing is added in the next step"))
+                "Open Settings > Re-pair laptop to scan the QR code"))
 
         summary = db.queue_summary()
         if summary["files"]:
