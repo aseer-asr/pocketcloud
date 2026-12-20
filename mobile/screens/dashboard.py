@@ -1,8 +1,9 @@
-"""Screen 2: Dashboard."""
+"""Screen 2: Dashboard (reads the real database)."""
 from kivy.app import App
 
 import data
 from components import ItemCard, ScreenBase, heading, section_title, spacer
+from formatting import format_size
 
 
 class DashboardScreen(ScreenBase):
@@ -11,18 +12,30 @@ class DashboardScreen(ScreenBase):
 
     def build_content(self):
         app = App.get_running_app()
+        db = app.db
         c = self.content
-        laptop = data.LAPTOP
         c.add_widget(heading(data.greeting()))
-        state = "Connected" if laptop["connected"] else "Not reachable"
-        c.add_widget(ItemCard(
-            "Laptop: %s" % state,
-            "%s \u2022 %s" % (laptop["network"], laptop["note"]),
-            highlight=True))
-        c.add_widget(ItemCard(
-            "Backup status",
-            "Queue: %d files \u2022 %d MB pending" % (
-                data.QUEUE["files"], data.QUEUE["pending_mb"])))
+
+        device = db.get_device()
+        if device:
+            c.add_widget(ItemCard(
+                "Laptop: Paired",
+                "%s \u2022 %s:%d" % (device["name"], device["host"],
+                                     device["port"]),
+                highlight=True))
+        else:
+            c.add_widget(ItemCard(
+                "Laptop: Not paired",
+                "Real QR pairing is added in the next step"))
+
+        summary = db.queue_summary()
+        if summary["files"]:
+            text = "Queue: %d files \u2022 %s pending" % (
+                summary["files"], format_size(summary["pending_bytes"]))
+        else:
+            text = "Queue is empty"
+        c.add_widget(ItemCard("Backup status", text))
+
         c.add_widget(spacer(4))
         c.add_widget(section_title("Quick actions"))
         c.add_widget(ItemCard("Back up now", "Start selected folders",
